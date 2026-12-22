@@ -45,9 +45,12 @@ TEST(ArgParserTestSuite, StringTest) {
 
 Пример программы с использованием парсера находится в [bin](bin/main.cpp). Программа умеет складывать или умножать переданные ей аргументы.
 
-*labwork4 --sum 1 2 3 4 5*
-
-*labwork4 --mult 1 2 3 4 5*
+```bash
+cmake -S . -B build
+cmake --build build
+./build/bin/ArgParser --sum 1 2 3 4 5
+./build/bin/ArgParser --mult 1 2 3 4 5
+```
 
 ## NB
 
