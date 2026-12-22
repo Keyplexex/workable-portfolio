@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package github.com.igoroutine_courses.microservices.ecommerce.stocks.v1;
+
+option go_package = "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/stocks/v1;stocks";
+
+import "google/protobuf/empty.proto";
+import "buf/validate/validate.proto";
+
+service Stocks {
+  rpc GetStock(GetStockRequest) returns (GetStockResponse);
+  rpc SetStock(SetStockRequest) returns (google.protobuf.Empty);
+  rpc ReceiveStock(ReceiveStockRequest) returns (google.protobuf.Empty);
+}
+
+message GetStockRequest {
+  string sku = 1 [json_name = "sku"];
+}
+
+message GetStockResponse {
+  uint64 count = 1 [json_name = "count"];
+}
+
+message SetStockRequest {
+  string sku = 1 [json_name = "sku"];
+  optional uint64 count = 2 [json_name = "count"];
+}
+
+message ReceiveStockRequest {
+  string sku = 1 [json_name = "sku"];
+  uint64 count = 2 [json_name = "count"];
+  string operation_id = 3 [json_name = "operation_id"];
+}

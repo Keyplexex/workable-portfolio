@@ -1,0 +1,5 @@
+-- +goose Up
+CREATE SCHEMA IF NOT EXISTS loms;
+
+-- +goose Down
+DROP SCHEMA IF EXISTS loms CASCADE;

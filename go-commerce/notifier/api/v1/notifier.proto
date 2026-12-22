@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package github.com.igoroutine_courses.microservices.ecommerce.notifier.v1;
+
+option go_package = "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/notifier/api/v1;notifier";
+
+import "google/protobuf/empty.proto";
+import "buf/validate/validate.proto";
+
+service Notifier {
+  rpc BindTelegram(BindTelegramRequest) returns (google.protobuf.Empty);
+  rpc SendOrderStatusChangedNotification(OrderStatusChangedNotificationRequest) returns (google.protobuf.Empty);
+}
+
+message BindTelegramRequest {
+  string user_id = 1 [json_name = "user_id"];
+  string chat_id = 2 [json_name = "chat_id"];
+}
+
+message OrderStatusChangedNotificationRequest {
+  string event_id = 1 [json_name = "event_id"];
+  string order_id = 2 [json_name = "order_id"];
+  string user_id = 3 [json_name = "user_id"];
+  string status = 4 [json_name = "status"];
+  int64 sequence = 5 [json_name = "sequence"];
+}

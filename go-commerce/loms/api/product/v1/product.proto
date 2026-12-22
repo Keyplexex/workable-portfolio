@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package github.com.igoroutine_courses.microservices.ecommerce.product.v1;
+
+option go_package = "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/product/v1;product";
+
+import "google/protobuf/empty.proto";
+import "buf/validate/validate.proto";
+
+service ProductService {
+  rpc CreateProduct(CreateProductRequest) returns (CreateProductResponse);
+  rpc GetProduct(GetProductRequest) returns (GetProductResponse);
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+  rpc UpdateProduct(UpdateProductRequest) returns (google.protobuf.Empty);
+}
+
+message Product {
+  string sku = 1 [json_name = "sku"];
+  string name = 2 [json_name = "name"];
+  uint32 price = 3 [json_name = "price"];
+  bool active = 4 [json_name = "active"];
+}
+
+message CreateProductRequest {
+  string sku = 1 [json_name = "sku"];
+  string name = 2 [json_name = "name"];
+  uint32 price = 3 [json_name = "price"];
+}
+
+message CreateProductResponse {
+  string sku = 1 [json_name = "sku"];
+}
+
+message GetProductRequest {
+  string sku = 1 [json_name = "sku"];
+}
+
+message GetProductResponse {
+  string sku = 1 [json_name = "sku"];
+  string name = 2 [json_name = "name"];
+  uint32 price = 3 [json_name = "price"];
+  bool active = 4 [json_name = "active"];
+}
+
+message ListProductsRequest {
+  string after_sku = 1 [json_name = "after_sku"];
+  uint32 limit = 2 [json_name = "limit"];
+}
+
+message ListProductsResponse {
+  repeated Product products = 1 [json_name = "products"];
+  string next_after_sku = 2 [json_name = "next_after_sku"];
+}
+
+message UpdateProductRequest {
+  string sku = 1 [json_name = "sku"];
+  string name = 2 [json_name = "name"];
+  uint32 price = 3 [json_name = "price"];
+  optional bool active = 4 [json_name = "active"];
+}

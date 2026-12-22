@@ -1,0 +1,1904 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Ecommerce Security API",
+    "version": "1.0.0",
+    "description": "Gateway API для каталога товаров, склада, корзины и заказов."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Gateway API"
+    }
+  ],
+  "security": [],
+  "tags": [
+    {
+      "name": "Каталог",
+      "description": "Товары, цены и доступность для покупки"
+    },
+    {
+      "name": "Склад",
+      "description": "Остатки товаров и новые поступления"
+    },
+    {
+      "name": "Корзина",
+      "description": "Выбор товаров и оформление покупки"
+    },
+    {
+      "name": "Заказы",
+      "description": "Состав заказа, оплата и отмена"
+    },
+    {
+      "name": "Telegram",
+      "description": "Уведомления о заказах"
+    },
+    {
+      "name": "Служебное",
+      "description": "Проверка доступности gateway"
+    }
+  ],
+  "paths": {
+    "/v1/notifications": {
+      "post": {
+        "operationId": "receiveNotification",
+        "tags": [
+          "Telegram"
+        ],
+        "summary": "Принять событие уведомления",
+        "description": "Событие надёжно сохраняется в inbox до ответа. Telegram доставляется асинхронными workers с автоматическими повторами. Повторы event_id с тем же содержимым подтверждаются без новой доставки, в том числе пока событие pending или in_progress.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Событие надёжно принято в inbox или уже было принято; ответ не означает доставку в Telegram"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "description": "Конфликт содержимого event_id или номера события (order_id, sequence)"
+          },
+          "503": {
+            "description": "Не удалось надёжно принять событие из-за недоступности хранилища; повторите тот же event_id"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "health",
+        "tags": [
+          "Служебное"
+        ],
+        "summary": "Проверить доступность gateway",
+        "description": "Возвращает успешный ответ, если gateway принимает запросы. Другие сервисы не проверяются.",
+        "responses": {
+          "200": {
+            "description": "Gateway доступен"
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/products": {
+      "get": {
+        "operationId": "listProducts",
+        "tags": [
+          "Каталог"
+        ],
+        "summary": "Получить страницу товаров",
+        "description": "Возвращает товары по порядку артикулов, включая снятые с продажи. Для следующей страницы передайте next_after_sku в параметре after_sku. Пустой next_after_sku означает конец списка.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AfterSku"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Страница каталога",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductPage"
+                },
+                "example": {
+                  "products": [
+                    {
+                      "sku": "TSHIRT-BLACK-M",
+                      "name": "Футболка, чёрная, M",
+                      "price": 150000,
+                      "active": true
+                    }
+                  ],
+                  "next_after_sku": ""
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "operationId": "createProduct",
+        "tags": [
+          "Каталог"
+        ],
+        "summary": "Создать товар",
+        "description": "Добавляет товар с уникальным артикулом, названием и ценой. Новый товар доступен для продажи, но его остаток равен нулю. Занятый артикул возвращает ошибку 409.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProduct"
+              },
+              "example": {
+                "sku": "TSHIRT-BLACK-M",
+                "name": "Футболка, чёрная, M",
+                "price": 150000
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Товар создан",
+            "headers": {
+              "Location": {
+                "description": "URI созданного товара",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/v1/products/TSHIRT-BLACK-M"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductCreated"
+                },
+                "example": {
+                  "sku": "TSHIRT-BLACK-M"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/products/{sku}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Sku"
+        }
+      ],
+      "get": {
+        "operationId": "getProduct",
+        "tags": [
+          "Каталог"
+        ],
+        "summary": "Получить товар",
+        "responses": {
+          "200": {
+            "description": "Товар",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      },
+      "put": {
+        "operationId": "replaceProduct",
+        "tags": [
+          "Каталог"
+        ],
+        "summary": "Изменить товар",
+        "description": "Обновляет название, цену и доступность товара. Передайте все три поля. Значение active=false снимает товар с продажи. Уже оформленные заказы сохраняют прежние названия и цены.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceProduct"
+              },
+              "example": {
+                "name": "Футболка, чёрная, M",
+                "price": 160000,
+                "active": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/products/{sku}/stock": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Sku"
+        }
+      ],
+      "get": {
+        "operationId": "getStock",
+        "tags": [
+          "Склад"
+        ],
+        "summary": "Получить доступный остаток",
+        "description": "Возвращает количество единиц, доступных для покупки. Для неизвестного артикула — ноль. Количество в ответе записано строкой.",
+        "responses": {
+          "200": {
+            "description": "Доступный остаток",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stock"
+                },
+                "example": {
+                  "count": "10"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": []
+      },
+      "put": {
+        "operationId": "setStock",
+        "tags": [
+          "Склад"
+        ],
+        "summary": "Установить остаток",
+        "description": "Заменяет доступный остаток указанным количеством. Чтобы добавить товар к текущему остатку, зарегистрируйте поступление.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetStock"
+              },
+              "example": {
+                "count": 10
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/stock-receipts": {
+      "post": {
+        "operationId": "receiveStock",
+        "tags": [
+          "Склад"
+        ],
+        "summary": "Зарегистрировать поступление",
+        "description": "Добавляет указанное количество на склад. Создайте operation_id для поступления и используйте его при повторе запроса: товар не будет зачислен дважды. Изменение данных с тем же operation_id возвращает ошибку 409.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockReceipt"
+              },
+              "example": {
+                "sku": "TSHIRT-BLACK-M",
+                "count": 10,
+                "operation_id": "01900000-0000-7000-8000-000000000003"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/users/{user_id}/cart": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/UserId"
+        }
+      ],
+      "get": {
+        "operationId": "getCart",
+        "tags": [
+          "Корзина"
+        ],
+        "summary": "Получить корзину",
+        "description": "Возвращает товары с актуальными ценами и общую сумму в копейках. Ответ состоит из JSON-объектов, разделённых переводами строк (NDJSON). Позиции находятся в result.items, полная сумма — в result.total_price. У пустой корзины список пуст, а сумма равна нулю.",
+        "responses": {
+          "200": {
+            "description": "Содержимое корзины",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartEnvelope"
+                },
+                "examples": {
+                  "empty": {
+                    "value": {
+                      "result": {
+                        "items": [],
+                        "total_price": 0
+                      }
+                    }
+                  },
+                  "populated": {
+                    "value": {
+                      "result": {
+                        "items": [
+                          {
+                            "sku": "TSHIRT-BLACK-M",
+                            "count": 2,
+                            "name": "Футболка, чёрная, M",
+                            "price": 150000
+                          }
+                        ],
+                        "total_price": 300000
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "clearCart",
+        "tags": [
+          "Корзина"
+        ],
+        "summary": "Очистить корзину",
+        "description": "Удаляет все позиции из корзины. Пустую корзину также можно очистить. Пока уточняется результат оформления заказа, изменение корзины недоступно.",
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/users/{user_id}/cart/items": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/UserId"
+        }
+      ],
+      "post": {
+        "operationId": "addCartItem",
+        "tags": [
+          "Корзина"
+        ],
+        "summary": "Добавить товар в корзину",
+        "description": "Добавляет товар или увеличивает его количество в корзине. Товар должен быть в продаже, а количества на складе должно хватать. Резерв создаётся только при оформлении заказа.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CartItemInput"
+              },
+              "example": {
+                "sku": "TSHIRT-BLACK-M",
+                "count": 2
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/users/{user_id}/cart/items/{sku}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/UserId"
+        },
+        {
+          "$ref": "#/components/parameters/Sku"
+        }
+      ],
+      "put": {
+        "operationId": "setCartItemQuantity",
+        "tags": [
+          "Корзина"
+        ],
+        "summary": "Установить количество позиции",
+        "description": "Заменяет количество товара в корзине. Укажите положительное число; для удаления позиции используйте DELETE.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Quantity"
+              },
+              "example": {
+                "count": 2
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteCartItem",
+        "tags": [
+          "Корзина"
+        ],
+        "summary": "Удалить позицию",
+        "description": "Убирает товар из корзины. Если позиции уже нет, запрос также завершается успешно.",
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/users/{user_id}/checkouts": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/UserId"
+        }
+      ],
+      "post": {
+        "operationId": "checkoutCart",
+        "tags": [
+          "Корзина",
+          "Заказы"
+        ],
+        "summary": "Оформить корзину в заказ",
+        "description": "Создаёт заказ из корзины, резервирует товары и очищает корзину. Создайте request_id до отправки и сохраните его для повторов: повторный запрос вернёт тот же заказ. Если ответ потерян, повторите запрос с прежним request_id.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Checkout"
+              },
+              "example": {
+                "request_id": "01900000-0000-7000-8000-000000000004"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/OrderCreated"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/orders": {
+      "get": {
+        "operationId": "listOrders",
+        "tags": [
+          "Заказы"
+        ],
+        "summary": "Получить заказы покупателя",
+        "description": "Возвращает заказы указанного покупателя по порядку идентификаторов. Для следующей страницы передайте next_after_order_id в параметре after_order_id.",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUIDv7"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/AfterOrderId"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Страница заказов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createOrder",
+        "tags": [
+          "Заказы"
+        ],
+        "summary": "Создать заказ",
+        "description": "Создаёт заказ из переданного списка товаров и резервирует их на складе. Цены и названия сохраняются из каталога. Для повторного запроса используйте тот же request_id и состав заказа; изменение состава с тем же ключом вернёт ошибку 409.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrder"
+              },
+              "example": {
+                "user_id": "01900000-0000-7000-8000-000000000001",
+                "request_id": "01900000-0000-7000-8000-000000000005",
+                "items": [
+                  {
+                    "sku": "TSHIRT-BLACK-M",
+                    "count": 2
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/OrderCreated"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/orders/{order_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OrderId"
+        }
+      ],
+      "get": {
+        "operationId": "getOrder",
+        "tags": [
+          "Заказы"
+        ],
+        "summary": "Получить карточку заказа",
+        "description": "Возвращает состав, сумму, статус, платежи и историю заказа. Цены и названия соответствуют моменту оформления.",
+        "responses": {
+          "200": {
+            "description": "Карточка заказа",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                },
+                "example": {
+                  "order": {
+                    "order_id": "01900000-0000-7000-8000-000000000002",
+                    "user_id": "01900000-0000-7000-8000-000000000001",
+                    "status": "ORDER_STATUS_AWAITING_PAYMENT",
+                    "items": [
+                      {
+                        "sku": "TSHIRT-BLACK-M",
+                        "count": 2,
+                        "name": "Футболка, чёрная, M",
+                        "price": 150000
+                      }
+                    ],
+                    "total_amount_minor": "300000",
+                    "currency": "RUB",
+                    "payment": null,
+                    "payments": [],
+                    "history": [
+                      {
+                        "status": "ORDER_STATUS_AWAITING_PAYMENT",
+                        "occurred_at": "2026-09-27T12:00:00Z"
+                      }
+                    ],
+                    "created_at": "2026-09-27T12:00:00Z",
+                    "updated_at": "2026-09-27T12:00:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/orders/{order_id}/payments": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OrderId"
+        }
+      ],
+      "post": {
+        "operationId": "payOrder",
+        "tags": [
+          "Заказы"
+        ],
+        "summary": "Оплатить заказ",
+        "description": "Оплачивает заказ целиком. Передайте идентификатор заказа в адресе; тело можно оставить пустым. Если результат неизвестен, повтор уточняет тот же платёж. После подтверждённого отказа следующий запрос начинает новую оплату. Три отказа закрывают заказ и освобождают товары. Повтор для оплаченного заказа не создаёт нового списания.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/orders/{order_id}/cancellations": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OrderId"
+        }
+      ],
+      "post": {
+        "operationId": "cancelOrder",
+        "tags": [
+          "Заказы"
+        ],
+        "summary": "Отменить неоплаченный заказ",
+        "description": "Отменяет заказ, ожидающий оплаты, и возвращает товары в доступный остаток. Оплаченный, закрытый заказ или заказ с незавершённой оплатой отменить нельзя.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/users/{user_id}/telegram": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/UserId"
+        }
+      ],
+      "put": {
+        "operationId": "bindTelegram",
+        "tags": [
+          "Telegram"
+        ],
+        "summary": "Привязать или заменить Telegram-чат",
+        "description": "Выбирает Telegram-чат для уведомлений о заказах покупателя. Сначала напишите боту, затем передайте chat_id строкой. Повторный запрос заменяет прежний чат; для группы допустим отрицательный идентификатор.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramBinding"
+              },
+              "example": {
+                "chat_id": "1001"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "getCurrentIdentity",
+        "summary": "Текущий пользователь и его роли",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Проверенная identity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "user_id",
+                    "roles"
+                  ],
+                  "properties": {
+                    "user_id": {
+                      "$ref": "#/components/schemas/UUIDv7"
+                    },
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Sku": {
+        "name": "sku",
+        "in": "path",
+        "required": true,
+        "description": "Артикул товара",
+        "schema": {
+          "$ref": "#/components/schemas/SKU"
+        }
+      },
+      "UserId": {
+        "name": "user_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/UUIDv7"
+        }
+      },
+      "OrderId": {
+        "name": "order_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/UUIDv7"
+        },
+        "example": "01900000-0000-7000-8000-000000000002"
+      },
+      "AfterSku": {
+        "name": "after_sku",
+        "in": "query",
+        "required": false,
+        "description": "Артикул, после которого продолжить список. Для первой страницы оставьте пустым.",
+        "schema": {
+          "$ref": "#/components/schemas/SKUCursor"
+        }
+      },
+      "AfterOrderId": {
+        "name": "after_order_id",
+        "in": "query",
+        "required": false,
+        "description": "Идентификатор заказа, после которого продолжить список. Для первой страницы оставьте пустым.",
+        "schema": {
+          "$ref": "#/components/schemas/UUIDCursor"
+        }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Размер страницы: по умолчанию 20, максимум 100. Ноль также означает 20.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 20
+        }
+      }
+    },
+    "responses": {
+      "NoContent": {
+        "description": "Операция выполнена, ответ без тела."
+      },
+      "OrderCreated": {
+        "description": "Заказ создан. При повторе возвращается тот же заказ.",
+        "headers": {
+          "Location": {
+            "description": "Адрес карточки заказа",
+            "schema": {
+              "type": "string"
+            },
+            "example": "/v1/orders/01900000-0000-7000-8000-000000000002"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/OrderCreated"
+            },
+            "example": {
+              "order_id": "01900000-0000-7000-8000-000000000002"
+            }
+          }
+        }
+      },
+      "Error": {
+        "description": "Не удалось выполнить запрос. Ответ содержит числовой код и сообщение с причиной ошибки.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "examples": {
+              "invalid": {
+                "value": {
+                  "code": 3,
+                  "message": "invalid request"
+                }
+              },
+              "duplicate": {
+                "value": {
+                  "code": 6,
+                  "message": "SKU already exists"
+                }
+              },
+              "declined": {
+                "value": {
+                  "code": 9,
+                  "message": "payment declined"
+                }
+              },
+              "unavailable": {
+                "value": {
+                  "code": 14,
+                  "message": "dependency unavailable"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "NotificationEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "user_id",
+          "order_id",
+          "status",
+          "sequence"
+        ],
+        "properties": {
+          "event_id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Непрерывный номер уведомления внутри заказа, начиная с 1"
+          },
+          "user_id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "order_id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "awaiting_payment",
+              "paid",
+              "cancelled",
+              "failed"
+            ]
+          }
+        }
+      },
+      "UUIDv7": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+        "description": "Идентификатор UUID версии 7. Регистр букв на входе не важен; ответы используют строчные буквы.",
+        "example": "01900000-0000-7000-8000-000000000001"
+      },
+      "UUIDCursor": {
+        "type": "string",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})?$",
+        "description": "UUIDv7 или пустая строка",
+        "example": ""
+      },
+      "SKU": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+        "description": "Уникальный артикул: латинские буквы, цифры, дефис и подчёркивание. Ответы используют заглавные буквы.",
+        "example": "TSHIRT-BLACK-M"
+      },
+      "SKUCursor": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^([A-Za-z0-9][A-Za-z0-9_-]*)?$",
+        "description": "SKU либо пустая строка. В ответе uppercase.",
+        "example": ""
+      },
+      "ProductName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "example": "Футболка, чёрная, M"
+      },
+      "Price": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000,
+        "description": "Цена единицы в копейках RUB",
+        "example": 150000
+      },
+      "ItemCount": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "example": 2
+      },
+      "StockCountInput": {
+        "description": "Количество единиц на складе. Можно передать числом или строкой.",
+        "oneOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,8}|1000000000)$"
+          }
+        ],
+        "example": 10
+      },
+      "ReceiptCountInput": {
+        "description": "1..1000000000, число или десятичная строка",
+        "oneOf": [
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000
+          },
+          {
+            "type": "string",
+            "pattern": "^([1-9][0-9]{0,8}|1000000000)$"
+          }
+        ],
+        "example": 10
+      },
+      "CreateProduct": {
+        "type": "object",
+        "required": [
+          "sku",
+          "name",
+          "price"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sku": {
+            "$ref": "#/components/schemas/SKU"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Price"
+          }
+        }
+      },
+      "ReplaceProduct": {
+        "type": "object",
+        "required": [
+          "name",
+          "price",
+          "active"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Price"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "required": [
+          "sku",
+          "name",
+          "price",
+          "active"
+        ],
+        "properties": {
+          "sku": {
+            "$ref": "#/components/schemas/SKU"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Price"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProductCreated": {
+        "type": "object",
+        "required": [
+          "sku"
+        ],
+        "properties": {
+          "sku": {
+            "$ref": "#/components/schemas/SKU"
+          }
+        }
+      },
+      "ProductPage": {
+        "type": "object",
+        "required": [
+          "products",
+          "next_after_sku"
+        ],
+        "properties": {
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            }
+          },
+          "next_after_sku": {
+            "$ref": "#/components/schemas/SKUCursor"
+          }
+        }
+      },
+      "SetStock": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "$ref": "#/components/schemas/StockCountInput"
+          }
+        }
+      },
+      "Stock": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "Доступный остаток в виде десятичной строки",
+            "example": "10"
+          }
+        }
+      },
+      "StockReceipt": {
+        "type": "object",
+        "required": [
+          "sku",
+          "count",
+          "operation_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sku": {
+            "$ref": "#/components/schemas/SKU"
+          },
+          "count": {
+            "$ref": "#/components/schemas/ReceiptCountInput"
+          },
+          "operation_id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          }
+        }
+      },
+      "Quantity": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "$ref": "#/components/schemas/ItemCount"
+          }
+        }
+      },
+      "CartItemInput": {
+        "type": "object",
+        "required": [
+          "sku",
+          "count"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sku": {
+            "$ref": "#/components/schemas/SKU"
+          },
+          "count": {
+            "$ref": "#/components/schemas/ItemCount"
+          }
+        }
+      },
+      "OrderItemInput": {
+        "type": "object",
+        "required": [
+          "sku",
+          "count"
+        ],
+        "additionalProperties": false,
+        "description": "Артикул и количество товара. Название и цену сервер берёт из каталога.",
+        "properties": {
+          "sku": {
+            "$ref": "#/components/schemas/SKU"
+          },
+          "count": {
+            "$ref": "#/components/schemas/ItemCount"
+          },
+          "name": {
+            "type": "string",
+            "description": "Необязательное поле; переданное значение не используется"
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295,
+            "description": "Необязательное поле; переданное значение не используется"
+          }
+        }
+      },
+      "Item": {
+        "type": "object",
+        "required": [
+          "sku",
+          "count",
+          "name",
+          "price"
+        ],
+        "properties": {
+          "sku": {
+            "$ref": "#/components/schemas/SKU"
+          },
+          "count": {
+            "$ref": "#/components/schemas/ItemCount"
+          },
+          "name": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Price"
+          }
+        }
+      },
+      "CartEnvelope": {
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "object",
+            "required": [
+              "items",
+              "total_price"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              },
+              "total_price": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "description": "Полная сумма корзины в копейках, JSON-число"
+              }
+            }
+          }
+        }
+      },
+      "Checkout": {
+        "type": "object",
+        "required": [
+          "request_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          }
+        }
+      },
+      "CreateOrder": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "request_id",
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "request_id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "description": "SKU должны быть уникальны после нормализации регистра",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemInput"
+            }
+          }
+        }
+      },
+      "OrderCreated": {
+        "type": "object",
+        "required": [
+          "order_id"
+        ],
+        "properties": {
+          "order_id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          }
+        }
+      },
+      "OrderStatus": {
+        "type": "string",
+        "enum": [
+          "ORDER_STATUS_AWAITING_PAYMENT",
+          "ORDER_STATUS_PAYMENT_PENDING",
+          "ORDER_STATUS_PAID",
+          "ORDER_STATUS_CANCELLED",
+          "ORDER_STATUS_FAILED",
+          "ORDER_STATUS_EXPIRED"
+        ],
+        "description": "Заказ ожидает оплаты, уточняет платёж, оплачен, отменён или закрыт после отказов. EXPIRED зарезервирован и пока не используется."
+      },
+      "OrderTransition": {
+        "type": "object",
+        "required": [
+          "status",
+          "occurred_at"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Antifraud": {
+        "type": "object",
+        "nullable": true,
+        "required": [
+          "risk_score",
+          "model_version",
+          "decline_reason"
+        ],
+        "properties": {
+          "risk_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "model_version": {
+            "type": "string"
+          },
+          "decline_reason": {
+            "type": "string",
+            "description": "Пустая строка при успехе, antifraud_high_risk либо simulated_decline при отказе"
+          }
+        }
+      },
+      "PaymentSummary": {
+        "type": "object",
+        "nullable": true,
+        "required": [
+          "payment_id",
+          "external_id",
+          "amount_minor",
+          "currency",
+          "status",
+          "antifraud"
+        ],
+        "description": "Последний платёж, null до первой оплаты. external_id генерирует LOMS; в pending payment_id пуст и antifraud=null.",
+        "properties": {
+          "payment_id": {
+            "$ref": "#/components/schemas/UUIDCursor"
+          },
+          "external_id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "amount_minor": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "maxLength": 10
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "RUB"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PAYMENT_STATUS_PENDING",
+              "PAYMENT_STATUS_SUCCEEDED",
+              "PAYMENT_STATUS_DECLINED"
+            ]
+          },
+          "antifraud": {
+            "$ref": "#/components/schemas/Antifraud"
+          }
+        }
+      },
+      "PaymentRecord": {
+        "type": "object",
+        "required": [
+          "payment_id",
+          "external_id",
+          "amount_minor",
+          "currency",
+          "status",
+          "antifraud"
+        ],
+        "properties": {
+          "payment_id": {
+            "$ref": "#/components/schemas/UUIDCursor"
+          },
+          "external_id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "amount_minor": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "maxLength": 10
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "RUB"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PAYMENT_STATUS_PENDING",
+              "PAYMENT_STATUS_SUCCEEDED",
+              "PAYMENT_STATUS_DECLINED"
+            ]
+          },
+          "antifraud": {
+            "$ref": "#/components/schemas/Antifraud"
+          }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "required": [
+          "order_id",
+          "user_id",
+          "status",
+          "items",
+          "total_amount_minor",
+          "currency",
+          "payment",
+          "payments",
+          "history",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "order_id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "user_id": {
+            "$ref": "#/components/schemas/UUIDv7"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
+          },
+          "total_amount_minor": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "maxLength": 10,
+            "description": "Сумма заказа в копейках на момент оформления, записанная строкой.",
+            "example": "300000"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "RUB"
+            ]
+          },
+          "payment": {
+            "$ref": "#/components/schemas/PaymentSummary"
+          },
+          "payments": {
+            "type": "array",
+            "maxItems": 3,
+            "description": "Все платежи заказа в порядке создания, включая незавершённые и отклонённые",
+            "items": {
+              "$ref": "#/components/schemas/PaymentRecord"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderTransition"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OrderResponse": {
+        "type": "object",
+        "required": [
+          "order"
+        ],
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          }
+        }
+      },
+      "OrderPage": {
+        "type": "object",
+        "required": [
+          "orders",
+          "next_after_order_id"
+        ],
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            }
+          },
+          "next_after_order_id": {
+            "$ref": "#/components/schemas/UUIDCursor"
+          }
+        }
+      },
+      "TelegramBinding": {
+        "type": "object",
+        "required": [
+          "chat_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$",
+            "description": "Ненулевое signed int64 в десятичной строке; числовой JSON и ноль не допускаются",
+            "example": "1001"
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

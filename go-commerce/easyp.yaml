@@ -1,0 +1,47 @@
+lint:
+    use:
+        - DEFAULT
+    enum_zero_value_suffix: _UNSPECIFIED
+    service_suffix: Service
+    ignore:
+        - github.com
+
+x-go-deps: &go_deps
+  - github.com/bufbuild/protovalidate@v1.2.0
+x-java-deps: &java_deps []
+
+x-go-codegen: &go
+    inputs:
+      - directory: "./cart/api"
+      - directory: "./loms/api"
+      - directory: "./notifier/api"
+      - directory: "./billing/api"
+    plugins:
+        - name: go
+          out: ./pkg/generated
+          opts:
+              paths: source_relative
+        - name: go-grpc
+          out: ./pkg/generated
+          opts:
+              paths: source_relative
+              require_unimplemented_servers: false
+
+x-java-codegen: &java
+    inputs:
+      - directory: "./billing/api"
+    plugins:
+      - name: java
+        out: ./billing/target/generated-sources/protobuf/java
+      - name: grpc_java
+        out: ./billing/target/generated-sources/protobuf/grpc-java
+
+deps: *${EASYP_TARGET:-go}_deps
+generate: *${EASYP_TARGET:-go}
+
+breaking:
+    use:
+        - DIRECTORY_SAME_PACKAGE
+        - PACKAGE_DEFINED
+        - FIELD_LOWER_SNAKE_CASE
+        - MESSAGE_PASCAL_CASE

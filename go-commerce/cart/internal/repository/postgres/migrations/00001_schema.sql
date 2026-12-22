@@ -1,0 +1,5 @@
+-- +goose Up
+CREATE SCHEMA IF NOT EXISTS cart;
+
+-- +goose Down
+DROP SCHEMA IF EXISTS cart CASCADE;

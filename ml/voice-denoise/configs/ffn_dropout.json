@@ -1,0 +1,52 @@
+{
+  "seed": 42,
+  "validation_seed": 2026,
+  "architecture": "ffn",
+  "epochs": 10,
+  "early_stopping_patience": 3,
+  "batch_size": 256,
+  "learning_rate": 0.001,
+  "optimizer": "adam",
+  "weight_decay": 0,
+  "dropout": 0.15,
+  "loss": "mse",
+  "n_fft": 512,
+  "hop_length": 128,
+  "context": 2,
+  "hidden_sizes": [
+    256,
+    128
+  ],
+  "train_snr_db": [
+    -5,
+    15
+  ],
+  "validation_manifest": "artifacts/val_fixed/manifest.jsonl",
+  "torch_threads": 2,
+  "device": "cpu",
+  "noise": {
+    "families": [
+      "white",
+      "hum",
+      "impulsive",
+      "pink"
+    ],
+    "weights": [
+      0.35,
+      0.25,
+      0.2,
+      0.2
+    ],
+    "hum_frequencies": [
+      50,
+      60
+    ],
+    "hum_harmonics": 4,
+    "hum_background": 0.03,
+    "impulse_rate_hz": 8,
+    "impulse_width_ms": [
+      0.2,
+      3
+    ]
+  }
+}

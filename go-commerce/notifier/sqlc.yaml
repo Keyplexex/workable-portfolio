@@ -1,0 +1,26 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: internal/repository/postgres/migrations
+    queries: internal/repository/postgres/query
+    gen:
+      go:
+        package: sqlc
+        out: internal/repository/postgres/sqlc
+        sql_package: pgx/v5
+        emit_methods_with_db_argument: false
+        overrides:
+          - db_type: uuid
+            go_type: string
+          - db_type: uuid
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
+          - db_type: pg_catalog.int8
+            go_type: string
+          - db_type: pg_catalog.int8
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
