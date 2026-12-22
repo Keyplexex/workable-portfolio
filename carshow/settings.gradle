@@ -1,0 +1,6 @@
+rootProject.name = 'carshow'
+
+include 'carshow-events'
+include 'carshow-grpc-contract'
+include 'order-service'
+include 'storage-service'
